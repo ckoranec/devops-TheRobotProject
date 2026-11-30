@@ -104,7 +104,7 @@ def login():
 
     # Refuse login if the username does not exist
     if user is None:
-        logging.warning("Staff login failed: unknown username")
+        logging.warning("Staff login failed: unknown username %r", username)
         return "Invalid username or password.", 401
 
     # The database returns: (id, username, password_hash)
@@ -112,16 +112,17 @@ def login():
 
     # Refuse login if the password is incorrect
     if not verify_password(stored_hash, password):
-        logging.warning("Staff login failed: invalid password for user ID %s", user[0])
+        logging.warning("Staff login failed: invalid password | user_id=%s | username=%r", user [0], username)
         return "Invalid username or password.", 401
 
     remaining = get_lockout_remaining(user[0])
     if remaining > 0:
-        logging.warning(f"Blocked login during cooldown | user_id={user[0]} ({username}) | remaining={remaining}s")
+        logging.warning("Blocked login during cooldown | user_id=%s | username=%r | remaining=%ss", user[0], username,
+            remaining)
         return f"Too many attempts or recent sign-in timeout. Try again in {remaining} seconds.", 429
 
     # Record successful password verification
-    logging.info("Staff password verified for user ID %s; MFA pending", user[0])
+    logging.info("Staff password verified | user_id=%s | username=%r | MFA pending", user[0], username)
 
     # Credentials are verified; initiate the shared MFA process
     return begin_staff_login(user[0])
