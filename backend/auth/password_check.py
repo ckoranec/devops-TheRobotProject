@@ -1,12 +1,16 @@
-import string
-from seed_users import password_set_at
+import json
 from datetime import datetime, timedelta
-import user.db
+
+import user.db as db                      
+from seed_users import password_set_at
 from webauthn import (
-    generate_authentication_options, verify_authentication_response, options_to_json)
+    generate_authentication_options,
+    verify_authentication_response,
+    options_to_json,
+)
 from webauthn.helpers.structs import UserVerificationRequirement
- 
-RP_ID = "local"
+
+RP_ID = "localhost"
 ORIGIN = "http://localhost:8000"
  
 BLOCKED_PASSWORDS = {
@@ -41,64 +45,55 @@ AUTH_OPTIONS = {
     "skip",
 }
  
-def timeout()
+with open("rules.json") as f:
+    RULES = json.load(f)["rules"]
+
+
+def timeout():
     PASSWORD_LIFETIME = timedelta(days=90)
     password_set_at = datetime.now()
     return datetime.now() > password_set_at + PASSWORD_LIFETIME
  
 def password_expired():
-    if timeout():
-        return False
- 
-def is_password_blocked(passwd, blocklist: set) -> bool:
- 
-  for blocked in blocklist:
-    if blocked in password.lower():
-      return True
-  return False
+    lifetime = timedelta(days=RULES["password_lifetime_days"])
+    return datetime.now() > password_set_at + lifetime
+
+
+def is_password_blocked(passwd):
+    passwd = passwd.lower()
+    return any(blocked.lower() in passwd for blocked in BLOCKED_PASSWORDS)
  
 def password_check(passwd):
-    SpecialSym = ['!','$', '@', '#', '%', '^', '&', '*']
-    val = True
- 
-    if password_exipired() = False
-	print("Password expired.")
-	val = False
- 
-    if is_password_blocked(passwd) = true
-	print("password is blocked")
-	val = False
- 
-    if len(passwd) < 6:
-        print('Length should be at least 6')
-        val = False
- 
-    if len(passwd) > 20:
-        print('Length should not be greater than 20')
-        val = False
- 
-    if not any(char.isdigit() for char in passwd):
-        print('Password should have at least one numeral')
-        val = False
- 
-    if not any(char.isupper() for char in passwd):
-        print('Password should have at least one uppercase letter')
-        val = False
- 
-    if not any(char.islower() for char in passwd):
-        print('Password should have at least one lowercase letter')
-        val = False
- 
-    if not any(char in SpecialSym for char in passwd):
-        print('Password should have at least one of the symbols $@#%')
-        val = False
- 
-    return val
+    symbols = RULES["special_symbols"]
+    problems = []
+
+    if password_expired():
+        problems.append("Password expired")
+    if is_password_blocked(passwd):
+        problems.append("Password is too common")
+    if len(passwd) < RULES["min_length"]:
+        problems.append(f"Length should be at least {RULES['min_length']}")
+    if len(passwd) > RULES["max_length"]:
+        problems.append(f"Length should not be greater than {RULES['max_length']}")
+    if not any(c.isdigit() for c in passwd):
+        problems.append("Password should have at least one number")
+    if not any(c.isupper() for c in passwd):
+        problems.append("Password should have at least one uppercase letter")
+    if not any(c.islower() for c in passwd):
+        problems.append("Password should have at least one lowercase letter")
+    if not any(c in symbols for c in passwd):
+        problems.append(f"Password should have at least one of {symbols}")
+
+    for p in problems:
+        print(p)
+    return not problems
+
+
  
 def webauthn_check(username):
     val = True
     # placeholder: public key + sign count saved when the user registered their device
-    credential = user.db.get_credential(username)
+    credential = db.get_credential(username)
  
     options = generate_authentication_options(
         rp_id=RP_ID,
@@ -124,48 +119,61 @@ def webauthn_check(username):
  
     return val
  
-def second_factor_check(option, username):
-    val = True
- 
-    if option.lower() not in AUTH_OPTIONS:
-        print('Option should be fingerprint, face, hardware token, webauthn, or skip')
-        val = False
- 
-    if option.lower() == "webauthn" and not webauthn_check(username):
-        print('WebAuthn check failed')
-        val = False
- 
-    return val
+def check_credentials(username):
+    option = input("Second factor (fingerprint, face, hardware token, webauthn, or skip): ").strip().lower()
+
+    if option in {"fingerprint", "face", "hardware token", "webauthn"}:
+        return webauthn_check(username)
+    if option != "skip":
+        print("Unknown option")
+        return False
+
+    return password_check(input("Password: "))
+
+failures = {}      # username -> number of failed logins
+locked_until = {}  # username -> time the lock ends
+
+
+def is_locked(username):
+    until = locked_until.get(username)
+    if until and datetime.now() < until:
+        print(f"Account locked until {until:%H:%M}")
+        return True
+    return False
+
+
+def record_failure(username):
+    failures[username] = failures.get(username, 0) + 1
+    if failures[username] >= RULES["max_retries"]:
+        locked_until[username] = datetime.now() + timedelta(minutes=RULES["lockout_minutes"])
+        failures[username] = 0
+        print(f"Too many failures. Account locked for {RULES['lockout_minutes']} minutes.")
+
+
+def reset_failures(username):
+    failures.pop(username, None)
+    locked_until.pop(username, None)
+
+
+def login():
+    username = input("Username: ").strip().lower()
+    if username not in STAFF:
+        print("User is not staff")
+        return False
+    if is_locked(username):
+        return False
+
+    if check_credentials(username):
+        reset_failures(username)
+        return True
+    record_failure(username)
+    return False
  
 def main():
-    MAX_ATTEMPTS = 6
-    failed = 0
-    user = input("input username")
     
-    if user = [row[0] for row in -userdatabase- not in STAFF]
-	print("user is not staff")
-	failed += 1
- 
-    print("Biometric or hardware token options available.")
-    option = input("choose fingerprint, face, hardware token, webauthn, or skip ")
-    biometric_passed = False
- 
-    if option.lower() == "skip":
-        print("Second factor skipped")
-    elif second_factor_check(option, user):
-        print("Second factor accepted")
-        if option.lower() == "webauthn":
-            biometric_passed = True
-    else:
-        print("Invalid second factor !!")
-        failed += 1
- 
-    if biometric_passed:
-        print("Password check skipped")
-    else:
-        passwd = input("input password ")
-        if password_check(passwd):
-            print("Password is valid")
-        else:
-            print("Invalid Password !!")
-            failed += 1
+    
+    while True:
+        if login():
+            print("Access granted")
+            return
+        print("Access denied\n")
