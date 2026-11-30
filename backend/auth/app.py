@@ -1,7 +1,6 @@
 import logging
 import os
-import secrets
-import time
+
 
 from flask import Flask
 from .keys import resolve_secret
@@ -21,6 +20,12 @@ def create_app():
     )
     app.config["CAMPUS_IDP_COOKIE_SECRET"] = resolve_secret(
         "CAMPUS_IDP_COOKIE_SECRET", allow_ephemeral=True
+    )
+
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("APP_ENV") == "production",
     )
 
     logging.basicConfig(
