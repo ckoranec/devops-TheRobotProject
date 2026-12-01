@@ -93,7 +93,7 @@ def main():
 
         for module in (
             "campus_sso.campus_provider",
-            "backend.auth.campus_staff_app",
+            "backend.auth.app",
         ):
             options = (
                 {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}

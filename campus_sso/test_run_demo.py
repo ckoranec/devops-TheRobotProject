@@ -60,3 +60,26 @@ def test_launcher_reports_early_child_failure():
 
     with pytest.raises(RuntimeError, match="stopped during startup"):
         wait_ready([FailedChild()])
+
+
+def test_launcher_starts_provider_and_shared_app(monkeypatch):
+    from unittest.mock import Mock
+    from campus_sso import run_demo
+
+    env = {"CAMPUS_SSO_SIGNING_KEY": "test-only"}
+    provider, staff = Mock(), Mock()
+    launch = Mock(side_effect=[provider, staff])
+    stop = Mock()
+    monkeypatch.setattr(run_demo, "require_free_ports", Mock())
+    monkeypatch.setattr(run_demo, "make_environment", Mock(return_value=env))
+    monkeypatch.setattr(run_demo.subprocess, "Popen", launch)
+    monkeypatch.setattr(run_demo, "wait_ready", Mock(side_effect=KeyboardInterrupt))
+    monkeypatch.setattr(run_demo, "stop_child", stop)
+
+    assert run_demo.main() == 0
+    assert [call.args[0] for call in launch.call_args_list] == [
+        [run_demo.sys.executable, "-m", "campus_sso.campus_provider"],
+        [run_demo.sys.executable, "-m", "backend.auth.app"],
+    ]
+    assert all(call.kwargs["env"] is env for call in launch.call_args_list)
+    assert [call.args[0] for call in stop.call_args_list] == [staff, provider]

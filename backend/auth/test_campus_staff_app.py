@@ -13,7 +13,7 @@ import pytest
 
 from backend.auth import database, mfa, app as shared_app
 from backend.auth.campus_directory import seed_campus_accounts
-from backend.auth.campus_staff_app import create_app, register_campus_sso
+from backend.auth.campus_routes import check_database_setup, register_campus_sso
 from backend.auth.password_hashing import hash_password
 from campus_sso.campus_provider import create_provider
 
@@ -287,12 +287,15 @@ def test_new_campus_attempt_clears_previous_staff_session(setup):
     assert client.get(BASE + "/staff").status_code == 403
 
 
-def test_missing_mapping_table_fails_at_startup(setup):
+def test_missing_mapping_table_is_detected_and_shared_app_recreates_it(setup):
     with database.get_db_connection() as connection:
         connection.execute("DROP TABLE staff_campus_mapping")
 
     with pytest.raises(RuntimeError, match="staff_campus_mapping"):
-        create_app()
+        check_database_setup()
+
+    shared_app.create_app()
+    check_database_setup()
 
 
 def test_local_host_required(setup):
