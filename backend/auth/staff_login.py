@@ -15,10 +15,12 @@ from flask import Flask, render_template_string, request, redirect, url_for, ses
 import subprocess
 
 try:
+    from .password_check import password_check
     from .database import get_user_by_username
     from .password_hashing import verify_password
     from .mfa import mfa_bp, init_totp_db
 except ImportError:
+    from password_check import password_check
     from database import get_user_by_username
     from password_hashing import verify_password
     from mfa import mfa_bp, init_totp_db
@@ -124,6 +126,18 @@ def login():
     # Record successful password verification
     logging.info("Staff password verified | user_id=%s | username=%r | MFA pending", user[0], username)
 
+    # Refuse login if the password is incorrect
+    if not verify_password(stored_hash, password):
+        logging.warning("Staff login failed: invalid password | user_id=%s | username=%r", user[0], username)
+        return "Invalid username or password.", 401
+
+    # Run password_check.py on the entered password                                                  # added
+    if not password_check(password):  # added
+        logging.warning("Staff login refused: password_check failed | user_id=%s | username=%r", user[0],
+                        username)  # added
+        return "Password expired or does not meet the password rules.", 403  # added
+
+    remaining = get_lockout_remaining(user[0])
     # Credentials are verified; initiate the shared MFA process
     return begin_staff_login(user[0])
 
