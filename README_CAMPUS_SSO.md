@@ -73,3 +73,22 @@ Manual stopwatch readings in seconds, from the triggering click to the visible d
 | Submit student credentials to staff refusal | .14 | .14 | .20 |
 
 Failed or expired attempts: NONE
+
+
+## Campus SSO browser timings - December 2, 2026
+
+Measured in Microsoft Edge DevTools using the Network panel's Finish time.
+Each column represents a separate browser transition. Full sign-in time,
+including credential and MFA entry, was not measured in these runs.
+
+| Run | Campus sign-in to credentials | Valid MFA code to staff page | Student credentials to refusal |
+| --- | ---: | ---: | ---: |
+| 1 | 9 ms | 16 ms | 12 ms |
+| 2 | 54 ms | 29 ms | 22 ms |
+| 3 | 5 ms | 12 ms | 10 ms |
+| 4 | 13 ms | 25 ms | 17 ms |
+| 5 | 13 ms | 20 ms | 19 ms |
+
+On the fifth refusal run, the provider accepted the password for demo student
+CAMPUS-2001. The staff app logged no_staff_role, returned HTTP 403, and
+displayed "Staff access refused."
