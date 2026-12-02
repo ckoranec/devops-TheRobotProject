@@ -114,34 +114,29 @@ def login():
 
     # Refuse login if the password is incorrect
     if not verify_password(stored_hash, password):
-        logging.warning("Staff login failed: invalid password | user_id=%s | username=%r", user [0], username)
+        logging.warning("Staff login failed: invalid password | user_id=%s | username=%r", user[0], username)
         return "Invalid username or password.", 401
 
+    # Check MFA cooldown
     remaining = get_lockout_remaining(user[0])
     if remaining > 0:
-        logging.warning("Blocked login during cooldown | user_id=%s | username=%r | remaining=%ss", user[0], username,
-            remaining)
+        logging.warning("Blocked login during cooldown | user_id=%s | username=%r | remaining=%ss", user[0], username, remaining)
         return f"Too many attempts or recent sign-in timeout. Try again in {remaining} seconds.", 429
+
+    # Run password_check.py on the entered password
+    if not password_check(password):
+        logging.warning("Staff login refused: password_check failed | user_id=%s | username=%r", user[0], username)
+        return "Password expired or does not meet the password rules.", 403
 
     # Record successful password verification
     logging.info("Staff password verified | user_id=%s | username=%r | MFA pending", user[0], username)
 
-    # Refuse login if the password is incorrect
-    if not verify_password(stored_hash, password):
-        logging.warning("Staff login failed: invalid password | user_id=%s | username=%r", user[0], username)
-        return "Invalid username or password.", 401
-
-    # Run password_check.py on the entered password                                                  # added
-    if not password_check(password):  # added
-        logging.warning("Staff login refused: password_check failed | user_id=%s | username=%r", user[0],
-                        username)  # added
-        return "Password expired or does not meet the password rules.", 403  # added
-
-    remaining = get_lockout_remaining(user[0])
     # Credentials are verified; initiate the shared MFA process
     return begin_staff_login(user[0])
 
+
 def begin_staff_login(staff_id):
+
     # Clears any previous authentication session
     session.clear()
 
@@ -149,6 +144,7 @@ def begin_staff_login(staff_id):
     session["pending_mfa_user_id"] = staff_id
     session["mfa_verified"] = False
     session["pending_started"] = time.time()
+
     # Sends the staff user to Shek's MFA verification page
     return redirect(url_for("mfa.verify_code_page"))
 
