@@ -43,23 +43,6 @@ BLOCKED_PASSWORDS = {
     "123Abc$",
 }
 
-STAFF = {
-    "jkertgate",
-    "cbowie",
-    "dnoyes",
-    "apoudyal",
-    "smoskowitz",
-    "cwood",
-    "rob",
-}
-
-
-
-def is_staff(username):
-    return username.strip().lower() in STAFF
-
-
-
 def is_password_blocked(passwd):
     passwd = passwd.lower()
     return any(blocked.lower() in passwd for blocked in BLOCKED_PASSWORDS)
