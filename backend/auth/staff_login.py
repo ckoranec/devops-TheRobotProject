@@ -180,39 +180,205 @@ def staff_page():
 @staff_bp.route("/recover")
 def recover_account():
 
-    # Display the recovery code entry form
     return render_template_string("""
-        <h2>Account Recovery</h2>
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Account Recovery</title>
+        </head>
+        <body>
+            <h2>Account Recovery</h2>
 
-        <p>Enter your generated recovery code below.</p>
+            <p>What do you need help with?</p>
 
-        <form action="/verify-recovery" method="POST">
-            <label for="recovery_code">Recovery Code:</label>
-            <input
-                type="text"
-                id="recovery_code"
-                name="recovery_code"
-                required
-            >
+            <form action="/forgot-username" method="GET">
+                <button type="submit">Forgot Username</button>
+            </form>
 
-            <br><br>
+            <br>
 
-            <!-- Placeholder for Satchi's recovery functionality -->
-            <button type="button" disabled>Send Recovery Code</button>
+            <form action="/forgot-password" method="GET">
+                <button type="submit">Forgot Password</button>
+            </form>
 
-            <br><br>
+            <br>
 
-            <button type="submit">Verify Recovery Code</button>
-        </form>
+            <a href="/">Return to Login</a>
+        </body>
+        </html>
+    """)
 
-        <br>
-        
-        <form action="/send-recovery-code" method="POST">
-            <button type="submit">Send Recovery Code</button>
-        </form>
-        <br>
 
-        <a href="/">Return to Login</a>
+
+@staff_bp.route("/forgot-username", methods=["GET", "POST"])
+def forgot_username():
+    if request.method == "POST":
+        entered_email = request.form.get("email", "").strip()
+        if not entered_email:
+            return "Please enter an email address.", 400
+
+        session["recovery_email"] = entered_email
+
+        #Call recovery code sender
+        try:
+            result = subprocess.run(
+                ["python", "HashFunction.py", entered_email],
+                capture_output=True,
+                text=True,
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+            if result.returncode != 0:
+                return f"Failed to send code: {result.stderr}", 500
+        except Exception as e:
+            return f"Error: {e}", 500
+
+        return redirect(url_for("staff.enter_recovery_code"))
+
+    return render_template_string("""
+        <!DOCTYPE html>
+        <html>
+        <head><title>Forgot Username</title></head>
+        <body>
+            <h2>Forgot Username</h2>
+            <p>Enter the email address where you want the recovery code sent.</p>
+            <form action="/forgot-username" method="POST">
+                <label for="email">Email:</label>
+                <input type="email" id="email" name="email" required>
+                <br><br>
+                <button type="submit">Send Recovery Code</button>
+            </form>
+            <br>
+            <a href="/recover">Back to Recovery Options</a>
+            <br>
+            <a href="/">Return to Login</a>
+        </body>
+        </html>
+    """)
+
+@staff_bp.route("/enter-recovery-code", methods=["GET", "POST"])
+def enter_recovery_code():
+    recovery_email = session.get("recovery_email")
+    if not recovery_email:
+        return redirect(url_for("staff.forgot_username"))
+
+    if request.method == "POST":
+        entered_code = request.form.get("recovery_code", "").strip()
+
+        code_is_valid = bool(entered_code)
+
+        if not code_is_valid:
+            return render_template_string("""
+                <h2>Enter Recovery Code</h2>
+                <p style="color:red;">Incorrect code. Please try again.</p>
+                <form action="/enter-recovery-code" method="POST">
+                    <label for="recovery_code">Recovery Code:</label>
+                    <input type="text" id="recovery_code" name="recovery_code" required>
+                    <br><br>
+                    <button type="submit">Verify Code</button>
+                </form>
+                <br>
+                <a href="/forgot-username">Send a new code</a>
+            """), 401
+
+        username = "username_from_database" #Placeholder
+
+        try:
+            send_result = subprocess.run(
+                ["python", "HashFunction.py", recovery_email, f"Your username is: {username}"],
+                capture_output=True,
+                text=True,
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+            if send_result.returncode != 0:
+                return f"Code was correct but failed to email username: {send_result.stderr}", 500
+        except Exception as e:
+            return f"Error sending username: {e}", 500
+
+        session.pop("recovery_email", None)
+        return render_template_string("""
+            <h2>Username Sent</h2>
+            <p>Your username has been sent to {{ email }}.</p>
+            <a href="/">Return to Login</a>
+        """, email=recovery_email)
+
+    return render_template_string("""
+        <!DOCTYPE html>
+        <html>
+        <head><title>Enter Recovery Code</title></head>
+        <body>
+            <h2>Enter Recovery Code</h2>
+            <p>A recovery code was sent to {{ email }}.</p>
+            <form action="/enter-recovery-code" method="POST">
+                <label for="recovery_code">Recovery Code:</label>
+                <input type="text" id="recovery_code" name="recovery_code" required>
+                <br><br>
+                <button type="submit">Verify Code</button>
+            </form>
+            <br>
+            <a href="/forgot-username">Send a new code</a>
+            <br>
+            <a href="/">Return to Login</a>
+        </body>
+        </html>
+    """, email=recovery_email)
+
+@staff_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        identifier = request.form.get("identifier", "").strip()
+        if not identifier:
+            return "Please enter an email address or username.", 400
+
+        if "@" in identifier: #Email is used
+            target_email = identifier
+        else:
+            target_email = None #Placeholder, need way to map emails to usernames
+
+            if not target_email:
+                return "No email address is associated with that username.", 404
+
+        #Remember email
+        session["recovery_email"] = target_email
+        session["recovery_purpose"] = "password"
+
+        #Send code
+        try:
+            result = subprocess.run(
+                ["python", "HashFunction.py", target_email],
+                capture_output=True,
+                text=True,
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+            if result.returncode != 0:
+                return f"Failed to send code: {result.stderr}", 500
+        except Exception as e:
+            return f"Error: {e}", 500
+
+        return redirect(url_for("staff.enter_recovery_code"))
+
+    return render_template_string("""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Forgot Password</title>
+        </head>
+        <body>
+            <h2>Forgot Password</h2>
+            <p>Enter either the email address or the username associated with your account.</p>
+
+            <form action="/forgot-password" method="POST">
+                <label for="identifier">Email or Username:</label>
+                <input type="text" id="identifier" name="identifier" required>
+                <br><br>
+                <button type="submit">Send Recovery Code</button>
+            </form>
+
+            <br>
+            <a href="/recover">Back to Recovery Options</a>
+            <br>
+            <a href="/">Return to Login</a>
+        </body>
+        </html>
     """)
 
 
