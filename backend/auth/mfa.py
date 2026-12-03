@@ -401,6 +401,7 @@ SETUP_HTML = '''
         .qr-container { margin: 16px 0; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; display: inline-block; }
         img { max-width: 160px; height: auto; display: block; margin: 0 auto; }
         hr { border: 0; border-top: 1px solid #d5dce2; margin: 20px 0; }
+        .notice { background: #fff8e1; border: 1px solid #f0c36d; color: #6b4a00; padding: 10px; border-radius: 6px; text-align: center; }
     </style>
 </head>
 <body>
@@ -408,6 +409,7 @@ SETUP_HTML = '''
         <h2>Set Up Two-Factor Authentication</h2>
         {% if secret %}
             <p><strong>Step 1:</strong> Scan this QR code with your app:</p>
+            <p class="notice" role="note"><strong>Scan the QR code using Google Authenticator, NOT a QR code reader or a camera app.</strong></p>
             <div class="qr-container">
                 <img src="data:image/png;base64,{{ qr_base64 }}" alt="QR Code">
             </div>
