@@ -73,6 +73,35 @@ def update_user_password(username, new_password_hash):
     finally:
         conn.close()
 
+def create_staff_user(username, password):
+    """Add a staff account with a hashed password.
+
+    Returns "created", "exists" (username already taken; the existing
+    account is left unchanged), or "invalid" (blank username or password).
+    """
+    from .password_hashing import hash_password
+
+    username = (username or "").strip()
+    if not username or not password:
+        return "invalid"
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (username, hash_password(password))
+        )
+        conn.commit()
+        return "created"
+
+    except sqlite3.IntegrityError:
+        # UNIQUE(username) refused the insert; nothing was changed
+        return "exists"
+
+    finally:
+        conn.close()
+
 def create_staff_campus_mapping():
     # Create a table connecting campus IDs to staff user IDs
     conn = get_db_connection()
