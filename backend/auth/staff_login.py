@@ -1,7 +1,7 @@
 # LOCAL DEVELOPMENT SETUP:
 # Before running this script, execute the following command in PowerShell:
 # $env:FLASK_SECRET_KEY = (python -c "import secrets; print(secrets.token_hex(32))")
-#
+# $env:CAMPUS_SSO_SIGNING_KEY = (python -c "import secrets; print(secrets.token_hex(32))")
 # Then run: python -m backend.auth.app
 
 # import libaries and tools for html login, authentication, sessions and Pw/user read
